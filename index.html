@@ -1721,10 +1721,8 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
 
-    <!--
-        Aktifkan script Supabase di bawah ini saat sudah siap menyambungkan ke proyek Supabase:
-        <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    -->
+    <!-- Supabase JS SDK v2 -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
     <script>
         /* =====================================================
@@ -1740,9 +1738,9 @@
            );
         ===================================================== */
         const SUPABASE_CONFIG = {
-            enabled: false, // Ubah ke true setelah memasukkan URL & Anon Key Supabase
-            url: "https://PROJECT_ID.supabase.co",
-            anonKey: "YOUR_SUPABASE_ANON_KEY",
+            enabled: true,
+            url: "https://asdgsqpdtgccgeldsuls.supabase.co",
+            anonKey: "sb_publishable_Gqk_mHGPyZ9Ut3gjrUlkJA_rmoTQB3z",
             tableName: "sensor_logs",
             initialLimit: 30,
             maxPoints: 60,
@@ -2352,6 +2350,8 @@
         const SupabaseService = {
             client: null,
             channel: null,
+            pollIntervalId: null,
+            lastRowId: null,
 
             isReady() {
                 return (
@@ -2392,10 +2392,11 @@
 
                     await this.fetchInitialData();
                     this.subscribeRealtime();
+                    this.startPollingFallback();
 
                     setConnectionStatus(
                         "supabase",
-                        "Supabase Realtime Aktif",
+                        "Supabase Terhubung",
                         `Tersinkron ke tabel "${SUPABASE_CONFIG.tableName}"`
                     );
                     return true;
@@ -2406,7 +2407,7 @@
                         "Koneksi Supabase Gagal",
                         "Menampilkan data fallback lokal"
                     );
-                    showToast("Gagal terhubung ke Supabase. Cek URL, Anon Key, dan RLS policy.", "error");
+                    showToast("Gagal terhubung ke Supabase. Cek tabel sensor_logs & RLS policy.", "error");
                     return false;
                 }
             },
@@ -2415,14 +2416,19 @@
                 const cols = SUPABASE_CONFIG.columns;
                 const { data, error } = await this.client
                     .from(SUPABASE_CONFIG.tableName)
-                    .select(`${cols.timestamp}, ${cols.flow}, ${cols.rpm}, ${cols.torque}`)
+                    .select(`id, ${cols.timestamp}, ${cols.flow}, ${cols.rpm}, ${cols.torque}`)
                     .order(cols.timestamp, { ascending: false })
                     .limit(SUPABASE_CONFIG.initialLimit);
 
                 if (error) throw error;
                 if (Array.isArray(data) && data.length > 0) {
+                    this.lastRowId = data[0].id;
                     const chronological = data.reverse().map((row) => this.mapRow(row));
                     setTelemetryData(chronological);
+                } else {
+                    // Tabel masih kosong -> bersihkan data demo agar tampil "MENUNGGU DATA"
+                    this.lastRowId = null;
+                    setTelemetryData([]);
                 }
             },
 
@@ -2442,14 +2448,54 @@
                         },
                         (payload) => {
                             if (payload && payload.new) {
+                                if (payload.new.id !== undefined && payload.new.id === this.lastRowId) {
+                                    return;
+                                }
+                                this.lastRowId = payload.new.id ?? this.lastRowId;
                                 appendTelemetryPoint(this.mapRow(payload.new));
                             }
                         }
                     )
-                    .subscribe();
+                    .subscribe((status) => {
+                        if (status === "SUBSCRIBED") {
+                            setConnectionStatus(
+                                "supabase",
+                                "Supabase Realtime Aktif",
+                                `Realtime tersinkron ke "${SUPABASE_CONFIG.tableName}"`
+                            );
+                        }
+                    });
+            },
+
+            startPollingFallback() {
+                if (this.pollIntervalId) clearInterval(this.pollIntervalId);
+                this.pollIntervalId = setInterval(async () => {
+                    if (appState.isSimulating || !this.client) return;
+                    try {
+                        const cols = SUPABASE_CONFIG.columns;
+                        const { data, error } = await this.client
+                            .from(SUPABASE_CONFIG.tableName)
+                            .select(`id, ${cols.timestamp}, ${cols.flow}, ${cols.rpm}, ${cols.torque}`)
+                            .order("id", { ascending: false })
+                            .limit(1);
+
+                        if (error || !Array.isArray(data) || data.length === 0) return;
+                        const latest = data[0];
+                        if (latest.id !== this.lastRowId) {
+                            this.lastRowId = latest.id;
+                            appendTelemetryPoint(this.mapRow(latest));
+                        }
+                    } catch (err) {
+                        console.warn("[Supabase] Polling sync warning:", err);
+                    }
+                }, 4000);
             },
 
             disconnect() {
+                if (this.pollIntervalId) {
+                    clearInterval(this.pollIntervalId);
+                    this.pollIntervalId = null;
+                }
                 if (this.client && this.channel) {
                     this.client.removeChannel(this.channel);
                     this.channel = null;
