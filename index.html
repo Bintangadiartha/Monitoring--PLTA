@@ -1213,40 +1213,6 @@
             }
         }
     </style>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    
-    <script> 
-      const SUPABASE_URL = 'https://asdgsqpdtgccgeldsuls.supabase.co';
-      const SUPABASE_KEY = 'sb_publishable_Gqk_mHGPyZ9Ut3gjrUlkJA_rmoTQB3z';
-
-      const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-
-  async function ambilDataTerbaru() {
-    const { data, error } = await supabaseClient
-      .from('sensor_data')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .limit(1);
-
-    if (error) {
-      console.error('Gagal ambil data:', error);
-      return;
-    }
-
-    if (data && data.length > 0) {
-      const terbaru = data[0];
-      console.log('Data dari Supabase:', terbaru);
-
-      // Mengubah angka di layar sesuai data terbaru dari Supabase
-      document.getElementById('debitAir').innerText      = Number(terbaru.debit_air).toFixed(2);
-      document.getElementById('rpmGenerator').innerText  = Math.round(terbaru.rpm);
-      document.getElementById('torsiPropeler').innerText = Number(terbaru.torsi).toFixed(2);
-    }
-  }
-
-  ambilDataTerbaru();
-  setInterval(ambilDataTerbaru, 2000);
-    </script>
 </head>
 
 <body>
@@ -1741,14 +1707,14 @@
             enabled: true,
             url: "https://asdgsqpdtgccgeldsuls.supabase.co",
             anonKey: "sb_publishable_Gqk_mHGPyZ9Ut3gjrUlkJA_rmoTQB3z",
-            tableName: "sensor_logs",
+            tableName: "sensor_data",
             initialLimit: 30,
             maxPoints: 60,
             columns: {
                 timestamp: "created_at",
                 flow: "debit_air",
-                rpm: "rpm_generator",
-                torque: "torsi_propeler"
+                rpm: "rpm",
+                torque: "torsi"
             }
         };
 
@@ -2412,17 +2378,22 @@
                 }
             },
 
+            getRowKey(row) {
+                const cols = SUPABASE_CONFIG.columns;
+                return row && row.id !== undefined ? String(row.id) : String(row[cols.timestamp]);
+            },
+
             async fetchInitialData() {
                 const cols = SUPABASE_CONFIG.columns;
                 const { data, error } = await this.client
                     .from(SUPABASE_CONFIG.tableName)
-                    .select(`id, ${cols.timestamp}, ${cols.flow}, ${cols.rpm}, ${cols.torque}`)
+                    .select("*")
                     .order(cols.timestamp, { ascending: false })
                     .limit(SUPABASE_CONFIG.initialLimit);
 
                 if (error) throw error;
                 if (Array.isArray(data) && data.length > 0) {
-                    this.lastRowId = data[0].id;
+                    this.lastRowId = this.getRowKey(data[0]);
                     const chronological = data.reverse().map((row) => this.mapRow(row));
                     setTelemetryData(chronological);
                 } else {
@@ -2448,10 +2419,11 @@
                         },
                         (payload) => {
                             if (payload && payload.new) {
-                                if (payload.new.id !== undefined && payload.new.id === this.lastRowId) {
+                                const key = this.getRowKey(payload.new);
+                                if (key === this.lastRowId) {
                                     return;
                                 }
-                                this.lastRowId = payload.new.id ?? this.lastRowId;
+                                this.lastRowId = key;
                                 appendTelemetryPoint(this.mapRow(payload.new));
                             }
                         }
@@ -2475,20 +2447,21 @@
                         const cols = SUPABASE_CONFIG.columns;
                         const { data, error } = await this.client
                             .from(SUPABASE_CONFIG.tableName)
-                            .select(`id, ${cols.timestamp}, ${cols.flow}, ${cols.rpm}, ${cols.torque}`)
-                            .order("id", { ascending: false })
+                            .select("*")
+                            .order(cols.timestamp, { ascending: false })
                             .limit(1);
 
                         if (error || !Array.isArray(data) || data.length === 0) return;
                         const latest = data[0];
-                        if (latest.id !== this.lastRowId) {
-                            this.lastRowId = latest.id;
+                        const key = this.getRowKey(latest);
+                        if (key !== this.lastRowId) {
+                            this.lastRowId = key;
                             appendTelemetryPoint(this.mapRow(latest));
                         }
                     } catch (err) {
                         console.warn("[Supabase] Polling sync warning:", err);
                     }
-                }, 4000);
+                }, 2500);
             },
 
             disconnect() {
