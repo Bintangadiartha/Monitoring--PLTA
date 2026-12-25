@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="id">
 
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -1212,6 +1213,40 @@
             }
         }
     </style>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+    <script> 
+      const SUPABASE_URL = 'https://asdgsqpdtgccgeldsuls.supabase.co';
+      const SUPABASE_KEY = 'sb_publishable_Gqk_mHGPyZ9Ut3gjrUlkJA_rmoTQB3z';
+
+      const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  async function ambilDataTerbaru() {
+    const { data, error } = await supabaseClient
+      .from('sensor_data')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(1);
+
+    if (error) {
+      console.error('Gagal ambil data:', error);
+      return;
+    }
+
+    if (data && data.length > 0) {
+      const terbaru = data[0];
+      console.log('Data dari Supabase:', terbaru);
+
+      // Mengubah angka di layar sesuai data terbaru dari Supabase
+      document.getElementById('debitAir').innerText      = Number(terbaru.debit_air).toFixed(2);
+      document.getElementById('rpmGenerator').innerText  = Math.round(terbaru.rpm);
+      document.getElementById('torsiPropeler').innerText = Number(terbaru.torsi).toFixed(2);
+    }
+  }
+
+  ambilDataTerbaru();
+  setInterval(ambilDataTerbaru, 2000);
+    </script>
 </head>
 
 <body>
