@@ -1,0 +1,2675 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#060a13">
+    <title>Generator &amp; Propeller — IoT Monitoring Dashboard</title>
+
+    <!-- Typography (graceful fallback to system fonts if offline) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        /* =====================================================
+           1. CSS RESET (FIXED: universal * selector)
+        ===================================================== */
+        *,
+        *::before,
+        *::after {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        /* =====================================================
+           2. DESIGN TOKENS — DARK MODE IOT TELEMETRY
+        ===================================================== */
+        :root {
+            --bg-base: #060a13;
+            --bg-surface: #0d1424;
+            --bg-surface-glass: rgba(13, 20, 36, 0.82);
+            --bg-elevated: #131c31;
+            --bg-hover: #18233d;
+
+            --border-subtle: rgba(148, 163, 184, 0.13);
+            --border-strong: rgba(148, 163, 184, 0.28);
+
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+
+            /* Distinct physical parameter accents */
+            --accent-flow: #22d3ee;
+            --accent-flow-soft: rgba(34, 211, 238, 0.14);
+            --accent-flow-border: rgba(34, 211, 238, 0.36);
+
+            --accent-rpm: #60a5fa;
+            --accent-rpm-soft: rgba(96, 165, 250, 0.14);
+            --accent-rpm-border: rgba(96, 165, 250, 0.36);
+
+            --accent-torque: #c084fc;
+            --accent-torque-soft: rgba(192, 132, 252, 0.14);
+            --accent-torque-border: rgba(192, 132, 252, 0.36);
+
+            --accent-power: #2dd4bf;
+
+            /* Unambiguous semantic status colors */
+            --status-normal: #10b981;
+            --status-normal-bg: rgba(16, 185, 129, 0.14);
+            --status-normal-border: rgba(16, 185, 129, 0.35);
+
+            --status-warning: #f59e0b;
+            --status-warning-bg: rgba(245, 158, 11, 0.15);
+            --status-warning-border: rgba(245, 158, 11, 0.38);
+
+            --status-critical: #f43f5e;
+            --status-critical-bg: rgba(244, 63, 94, 0.16);
+            --status-critical-border: rgba(244, 63, 94, 0.42);
+
+            --status-idle: #94a3b8;
+            --status-idle-bg: rgba(148, 163, 184, 0.14);
+            --status-idle-border: rgba(148, 163, 184, 0.3);
+
+            --radius-sm: 10px;
+            --radius-md: 14px;
+            --radius-lg: 18px;
+            --shadow-card: 0 10px 30px -12px rgba(0, 0, 0, 0.55);
+            --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        }
+
+        html {
+            scroll-behavior: smooth;
+            color-scheme: dark;
+        }
+
+        body {
+            font-family: var(--font-sans);
+            background-color: var(--bg-base);
+            background-image:
+                radial-gradient(ellipse 80% 50% at 10% -10%, rgba(34, 211, 238, 0.09), transparent 60%),
+                radial-gradient(ellipse 70% 45% at 92% -10%, rgba(192, 132, 252, 0.08), transparent 60%),
+                linear-gradient(rgba(148, 163, 184, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(148, 163, 184, 0.03) 1px, transparent 1px);
+            background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+            color: var(--text-primary);
+            min-height: 100vh;
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* =====================================================
+           3. TOP NAVIGATION / HEADER
+        ===================================================== */
+        .topbar {
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            background: rgba(6, 10, 19, 0.84);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border-bottom: 1px solid var(--border-subtle);
+        }
+
+        .topbar-inner {
+            width: 100%;
+            max-width: 1440px;
+            margin: 0 auto;
+            padding: 14px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            min-width: 0;
+        }
+
+        .brand-logo {
+            width: 44px;
+            height: 44px;
+            flex-shrink: 0;
+            border-radius: 12px;
+            display: grid;
+            place-items: center;
+            background: linear-gradient(135deg, rgba(34, 211, 238, 0.22), rgba(96, 165, 250, 0.22));
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            color: var(--accent-flow);
+            box-shadow: 0 0 24px rgba(34, 211, 238, 0.16);
+        }
+
+        .brand-text h1 {
+            font-size: clamp(1.05rem, 1.8vw, 1.35rem);
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .brand-tag {
+            font-size: 0.7rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: rgba(96, 165, 250, 0.14);
+            border: 1px solid rgba(96, 165, 250, 0.3);
+            color: #93c5fd;
+        }
+
+        .brand-text p {
+            margin-top: 2px;
+            font-size: 0.82rem;
+            color: var(--text-secondary);
+        }
+
+        .topbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        /* Connection Pill */
+        .connection-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 13px;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-secondary);
+            white-space: nowrap;
+        }
+
+        .connection-pill[data-mode="live"],
+        .connection-pill[data-mode="supabase"] {
+            background: var(--status-normal-bg);
+            border-color: var(--status-normal-border);
+            color: #6ee7b7;
+        }
+
+        .connection-pill[data-mode="demo"] {
+            background: rgba(96, 165, 250, 0.12);
+            border-color: rgba(96, 165, 250, 0.3);
+            color: #93c5fd;
+        }
+
+        .connection-pill[data-mode="offline"] {
+            background: var(--status-critical-bg);
+            border-color: var(--status-critical-border);
+            color: #fda4af;
+        }
+
+        .pulse-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: currentColor;
+            position: relative;
+            flex-shrink: 0;
+        }
+
+        .pulse-dot.is-pulsing::after {
+            content: "";
+            position: absolute;
+            inset: -4px;
+            border-radius: 50%;
+            background: currentColor;
+            opacity: 0.45;
+            animation: pulseRing 1.8s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+        }
+
+        @keyframes pulseRing {
+            0% {
+                transform: scale(0.75);
+                opacity: 0.65;
+            }
+            75%,
+            100% {
+                transform: scale(2.1);
+                opacity: 0;
+            }
+        }
+
+        /* Buttons */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            min-height: 40px;
+            padding: 0 15px;
+            border-radius: var(--radius-sm);
+            font-family: inherit;
+            font-size: 0.84rem;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1px solid transparent;
+            transition: transform 0.15s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+            white-space: nowrap;
+        }
+
+        .btn:focus-visible,
+        .card:focus-visible,
+        .filter-btn:focus-visible {
+            outline: 2px solid var(--accent-flow);
+            outline-offset: 2px;
+        }
+
+        .btn:active {
+            transform: scale(0.98);
+        }
+
+        .btn-secondary {
+            background: var(--bg-elevated);
+            border-color: var(--border-subtle);
+            color: var(--text-primary);
+        }
+
+        .btn-secondary:hover {
+            background: var(--bg-hover);
+            border-color: var(--border-strong);
+        }
+
+        .btn-secondary[aria-pressed="true"] {
+            background: rgba(34, 211, 238, 0.14);
+            border-color: var(--accent-flow-border);
+            color: #67e8f9;
+        }
+
+        .export-button {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: #ecfdf5;
+            border-color: rgba(52, 211, 153, 0.35);
+            box-shadow: 0 4px 16px rgba(16, 185, 129, 0.24);
+        }
+
+        .export-button:hover {
+            background: linear-gradient(135deg, #34d399, #10b981);
+            box-shadow: 0 6px 22px rgba(16, 185, 129, 0.34);
+        }
+
+        /* =====================================================
+           4. MAIN CONTAINER & SECTION HEADERS
+        ===================================================== */
+        .container {
+            width: 100%;
+            max-width: 1440px;
+            margin: 0 auto;
+            padding: 22px 24px 48px;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .section-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 14px;
+        }
+
+        .section-title {
+            font-size: 0.95rem;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+            text-transform: uppercase;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .section-subtitle {
+            font-size: 0.82rem;
+            color: var(--text-muted);
+        }
+
+        /* =====================================================
+           5. SYSTEM HEALTH & TELEMETRY OVERVIEW STRIP
+        ===================================================== */
+        .overview-strip {
+            display: grid;
+            grid-template-columns: minmax(260px, 1.5fr) repeat(3, minmax(150px, 1fr));
+            gap: 14px;
+            background: var(--bg-surface-glass);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            padding: 16px 20px;
+            box-shadow: var(--shadow-card);
+        }
+
+        .overview-item {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 4px;
+            padding-right: 14px;
+            border-right: 1px solid var(--border-subtle);
+        }
+
+        .overview-item:last-child {
+            border-right: none;
+            padding-right: 0;
+        }
+
+        .overview-label {
+            font-size: 0.74rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--text-muted);
+        }
+
+        .overview-value {
+            font-family: var(--font-mono);
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            font-variant-numeric: tabular-nums;
+            display: flex;
+            align-items: baseline;
+            gap: 6px;
+        }
+
+        .overview-value .unit-sm {
+            font-family: var(--font-sans);
+            font-size: 0.78rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+        }
+
+        .overview-hint {
+            font-size: 0.78rem;
+            color: var(--text-secondary);
+        }
+
+        .health-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        /* =====================================================
+           6. INTERACTIVE PARAMETER KPI CARDS
+        ===================================================== */
+        .parameter-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 18px;
+        }
+
+        .card {
+            --card-accent: var(--accent-flow);
+            --card-accent-soft: var(--accent-flow-soft);
+            --card-accent-border: var(--accent-flow-border);
+
+            position: relative;
+            background: linear-gradient(180deg, rgba(19, 28, 49, 0.72) 0%, rgba(13, 20, 36, 0.94) 100%);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            padding: 22px;
+            box-shadow: var(--shadow-card);
+            cursor: pointer;
+            overflow: hidden;
+            transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.25s ease;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .card::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--card-accent), transparent 85%);
+            opacity: 0.75;
+            transition: opacity 0.2s ease;
+        }
+
+        .card[data-metric="flow"] {
+            --card-accent: var(--accent-flow);
+            --card-accent-soft: var(--accent-flow-soft);
+            --card-accent-border: var(--accent-flow-border);
+        }
+
+        .card[data-metric="rpm"] {
+            --card-accent: var(--accent-rpm);
+            --card-accent-soft: var(--accent-rpm-soft);
+            --card-accent-border: var(--accent-rpm-border);
+        }
+
+        .card[data-metric="torque"] {
+            --card-accent: var(--accent-torque);
+            --card-accent-soft: var(--accent-torque-soft);
+            --card-accent-border: var(--accent-torque-border);
+        }
+
+        .card:hover {
+            transform: translateY(-3px);
+            border-color: var(--card-accent-border);
+            box-shadow: 0 16px 36px -14px rgba(0, 0, 0, 0.7), 0 0 0 1px var(--card-accent-soft);
+        }
+
+        .card.is-active {
+            border-color: var(--card-accent);
+            box-shadow: 0 0 0 1px var(--card-accent), 0 18px 40px -14px rgba(0, 0, 0, 0.75);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .card-identity {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .metric-icon {
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            display: grid;
+            place-items: center;
+            background: var(--card-accent-soft);
+            color: var(--card-accent);
+            border: 1px solid var(--card-accent-border);
+            flex-shrink: 0;
+        }
+
+        .card-title {
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            line-height: 1.25;
+        }
+
+        .card-sensor {
+            font-size: 0.76rem;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        .delta-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 9px;
+            border-radius: 999px;
+            font-family: var(--font-mono);
+            font-size: 0.73rem;
+            font-weight: 600;
+            background: rgba(148, 163, 184, 0.12);
+            color: var(--text-secondary);
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .delta-badge.up {
+            background: rgba(16, 185, 129, 0.14);
+            color: #6ee7b7;
+        }
+
+        .delta-badge.down {
+            background: rgba(244, 63, 94, 0.14);
+            color: #fda4af;
+        }
+
+        .metric-readout {
+            display: flex;
+            align-items: baseline;
+            gap: 10px;
+            padding: 4px 0;
+        }
+
+        .parameter-value {
+            font-family: var(--font-mono);
+            font-size: clamp(2.1rem, 3.2vw, 2.75rem);
+            font-weight: 700;
+            letter-spacing: -0.03em;
+            line-height: 1;
+            color: var(--text-primary);
+            font-variant-numeric: tabular-nums;
+            transition: color 0.2s ease;
+        }
+
+        .parameter-unit {
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: var(--card-accent);
+        }
+
+        /* Operating Range Gauge Bar */
+        .gauge-block {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .gauge-track {
+            position: relative;
+            height: 8px;
+            border-radius: 999px;
+            background: rgba(148, 163, 184, 0.14);
+            overflow: hidden;
+        }
+
+        .gauge-safe-zone {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            background: rgba(16, 185, 129, 0.22);
+            border-left: 1px dashed rgba(16, 185, 129, 0.55);
+            border-right: 1px dashed rgba(16, 185, 129, 0.55);
+        }
+
+        .gauge-fill {
+            position: relative;
+            height: 100%;
+            border-radius: 999px;
+            background: linear-gradient(90deg, var(--card-accent-soft), var(--card-accent));
+            transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .gauge-labels {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            font-family: var(--font-mono);
+        }
+
+        .gauge-optimal {
+            font-family: var(--font-sans);
+            color: var(--text-secondary);
+        }
+
+        /* Mini stats footer inside KPI card */
+        .card-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            padding-top: 14px;
+            border-top: 1px solid var(--border-subtle);
+        }
+
+        .mini-stat {
+            background: rgba(6, 10, 19, 0.45);
+            border: 1px solid rgba(148, 163, 184, 0.08);
+            border-radius: 10px;
+            padding: 8px 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .mini-stat-label {
+            font-size: 0.68rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+        }
+
+        .mini-stat-val {
+            font-family: var(--font-mono);
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .card-footer-hint {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .card.is-active .card-footer-hint {
+            color: var(--card-accent);
+            font-weight: 600;
+        }
+
+        /* =====================================================
+           7. STATUS MONITORING CARDS (HIGH CLARITY)
+        ===================================================== */
+        .status-legend {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            flex-wrap: wrap;
+            font-size: 0.76rem;
+            color: var(--text-secondary);
+        }
+
+        .legend-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .legend-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+
+        .status-section {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 18px;
+        }
+
+        .status-card {
+            --st-color: var(--status-normal);
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-left: 4px solid var(--st-color);
+            border-radius: var(--radius-md);
+            padding: 18px 20px;
+            box-shadow: var(--shadow-card);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            transition: border-color 0.25s ease, background-color 0.25s ease;
+        }
+
+        .status-card[data-level="normal"] {
+            --st-color: var(--status-normal);
+        }
+
+        .status-card[data-level="warning"] {
+            --st-color: var(--status-warning);
+            background: linear-gradient(90deg, rgba(245, 158, 11, 0.06), var(--bg-surface) 45%);
+        }
+
+        .status-card[data-level="critical"] {
+            --st-color: var(--status-critical);
+            background: linear-gradient(90deg, rgba(244, 63, 94, 0.09), var(--bg-surface) 48%);
+        }
+
+        .status-card[data-level="idle"] {
+            --st-color: var(--status-idle);
+        }
+
+        .status-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .status-title {
+            font-size: 0.92rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .status {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 5px 12px;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            border: 1px solid transparent;
+            white-space: nowrap;
+        }
+
+        .status::before {
+            content: "";
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: currentColor;
+        }
+
+        .status-normal {
+            background: var(--status-normal-bg);
+            color: #34d399;
+            border-color: var(--status-normal-border);
+        }
+
+        .status-warning {
+            background: var(--status-warning-bg);
+            color: #fbbf24;
+            border-color: var(--status-warning-border);
+        }
+
+        .status-critical {
+            background: var(--status-critical-bg);
+            color: #fb7185;
+            border-color: var(--status-critical-border);
+        }
+
+        .status-idle {
+            background: var(--status-idle-bg);
+            color: var(--status-idle);
+            border-color: var(--status-idle-border);
+        }
+
+        .status-desc {
+            font-size: 0.82rem;
+            color: var(--text-secondary);
+            line-height: 1.45;
+        }
+
+        .status-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding-top: 8px;
+            border-top: 1px solid rgba(148, 163, 184, 0.09);
+            font-size: 0.74rem;
+            color: var(--text-muted);
+            font-family: var(--font-mono);
+        }
+
+        /* =====================================================
+           8. CHARTS SECTION (CHART.JS)
+        ===================================================== */
+        .filter-group {
+            display: inline-flex;
+            align-items: center;
+            padding: 3px;
+            border-radius: 10px;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            gap: 2px;
+        }
+
+        .filter-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            font-family: inherit;
+            font-size: 0.78rem;
+            font-weight: 600;
+            padding: 6px 12px;
+            border-radius: 7px;
+            cursor: pointer;
+            transition: background-color 0.18s ease, color 0.18s ease;
+        }
+
+        .filter-btn:hover {
+            color: var(--text-primary);
+        }
+
+        .filter-btn.is-active {
+            background: var(--bg-elevated);
+            color: var(--text-primary);
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+        }
+
+        .chart-section {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 18px;
+        }
+
+        .chart-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            padding: 20px 22px;
+            box-shadow: var(--shadow-card);
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.2s ease;
+        }
+
+        .chart-card.full {
+            grid-column: 1 / -1;
+        }
+
+        .chart-card.is-focused {
+            border-color: var(--focus-color, var(--accent-flow));
+            box-shadow: 0 0 0 1px var(--focus-color, var(--accent-flow)), 0 16px 40px -12px rgba(0, 0, 0, 0.72);
+        }
+
+        .chart-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .chart-title-wrap {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .chart-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .chart-title {
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .chart-subtitle {
+            font-size: 0.76rem;
+            color: var(--text-muted);
+        }
+
+        .chart-live-pill {
+            font-family: var(--font-mono);
+            font-size: 0.82rem;
+            font-weight: 600;
+            padding: 5px 11px;
+            border-radius: 8px;
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-primary);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .chart-wrapper {
+            position: relative;
+            width: 100%;
+            height: 290px;
+        }
+
+        .chart-card.full .chart-wrapper {
+            height: 310px;
+        }
+
+        .chart-fallback {
+            position: absolute;
+            inset: 0;
+            display: grid;
+            place-items: center;
+            text-align: center;
+            padding: 20px;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            border: 1px dashed var(--border-subtle);
+            border-radius: var(--radius-md);
+        }
+
+        /* =====================================================
+           9. RECENT TELEMETRY LOG TABLE
+        ===================================================== */
+        .table-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-card);
+            overflow: hidden;
+        }
+
+        .table-header {
+            padding: 16px 22px;
+            border-bottom: 1px solid var(--border-subtle);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .table-scroll {
+            width: 100%;
+            overflow-x: auto;
+        }
+
+        table.telemetry-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.84rem;
+            min-width: 620px;
+        }
+
+        .telemetry-table th {
+            text-align: left;
+            padding: 12px 18px;
+            font-size: 0.72rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            background: rgba(6, 10, 19, 0.45);
+            border-bottom: 1px solid var(--border-subtle);
+        }
+
+        .telemetry-table td {
+            padding: 12px 18px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+            color: var(--text-primary);
+            font-family: var(--font-mono);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .telemetry-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        .telemetry-table tbody tr:hover {
+            background: rgba(148, 163, 184, 0.05);
+        }
+
+        .telemetry-table td.status-cell {
+            font-family: var(--font-sans);
+        }
+
+        .mini-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 600;
+        }
+
+        /* =====================================================
+           10. FOOTER & TOAST
+        ===================================================== */
+        footer {
+            width: 100%;
+            max-width: 1440px;
+            margin: 0 auto;
+            padding: 0 24px 32px;
+        }
+
+        .footer-inner {
+            border-top: 1px solid var(--border-subtle);
+            padding-top: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            color: var(--text-muted);
+            font-size: 0.8rem;
+        }
+
+        .footer-stack {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-family: var(--font-mono);
+            font-size: 0.76rem;
+        }
+
+        .toast {
+            position: fixed;
+            right: 20px;
+            bottom: 20px;
+            z-index: 100;
+            max-width: 360px;
+            padding: 12px 16px;
+            border-radius: 12px;
+            background: #131c31;
+            border: 1px solid var(--border-strong);
+            color: var(--text-primary);
+            font-size: 0.84rem;
+            font-weight: 500;
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            opacity: 0;
+            transform: translateY(14px);
+            pointer-events: none;
+            transition: opacity 0.22s ease, transform 0.22s ease;
+        }
+
+        .toast.is-visible {
+            opacity: 1;
+            transform: translateY(0);
+            pointer-events: auto;
+        }
+
+        .toast[data-type="success"] {
+            border-color: var(--status-normal-border);
+        }
+
+        .toast[data-type="error"] {
+            border-color: var(--status-critical-border);
+        }
+
+        /* =====================================================
+           11. RESPONSIVE BREAKPOINTS (LAPTOP, TABLET, HP)
+        ===================================================== */
+        @media (max-width: 1080px) {
+            .overview-strip {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            .overview-item:nth-child(2) {
+                border-right: none;
+                padding-right: 0;
+            }
+
+            .parameter-grid,
+            .status-section {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            .parameter-grid .card:last-child,
+            .status-section .status-card:last-child {
+                grid-column: 1 / -1;
+            }
+
+            .chart-section {
+                grid-template-columns: 1fr;
+            }
+
+            .chart-card.full {
+                grid-column: auto;
+            }
+        }
+
+        @media (max-width: 680px) {
+            .topbar-inner {
+                padding: 12px 16px;
+                gap: 12px;
+            }
+
+            .brand-logo {
+                width: 38px;
+                height: 38px;
+            }
+
+            .brand-text p {
+                font-size: 0.76rem;
+            }
+
+            .topbar-actions {
+                width: 100%;
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 8px;
+            }
+
+            .connection-pill {
+                grid-column: 1 / -1;
+                justify-content: center;
+            }
+
+            .btn {
+                min-height: 44px;
+                padding: 0 12px;
+                font-size: 0.8rem;
+            }
+
+            .container {
+                padding: 16px 14px 36px;
+                gap: 18px;
+            }
+
+            .overview-strip {
+                grid-template-columns: 1fr;
+                padding: 14px 16px;
+                gap: 12px;
+            }
+
+            .overview-item {
+                border-right: none;
+                padding-right: 0;
+                padding-bottom: 10px;
+                border-bottom: 1px solid var(--border-subtle);
+            }
+
+            .overview-item:last-child {
+                border-bottom: none;
+                padding-bottom: 0;
+            }
+
+            .parameter-grid,
+            .status-section {
+                grid-template-columns: 1fr;
+                gap: 14px;
+            }
+
+            .parameter-grid .card:last-child,
+            .status-section .status-card:last-child {
+                grid-column: auto;
+            }
+
+            .card {
+                padding: 18px;
+            }
+
+            .chart-card {
+                padding: 16px;
+            }
+
+            .chart-wrapper,
+            .chart-card.full .chart-wrapper {
+                height: 240px;
+            }
+
+            .filter-group {
+                width: 100%;
+                justify-content: space-between;
+            }
+
+            .filter-btn {
+                flex: 1;
+                text-align: center;
+                padding: 8px 6px;
+            }
+
+            footer {
+                padding: 0 14px 28px;
+            }
+
+            .footer-inner {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            .toast {
+                left: 14px;
+                right: 14px;
+                bottom: 14px;
+                max-width: none;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- =====================================================
+         TOP NAVIGATION BAR
+    ====================================================== -->
+    <header class="topbar">
+        <div class="topbar-inner">
+            <div class="brand">
+                <div class="brand-logo" aria-hidden="true">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />
+                    </svg>
+                </div>
+                <div class="brand-text">
+                    <h1>
+                        Generator &amp; Propeller
+                        <span class="brand-tag">IoT Monitor</span>
+                    </h1>
+                    <p>Monitoring Debit Air, Putaran Generator &amp; Torsi Propeler</p>
+                </div>
+            </div>
+
+            <div class="topbar-actions">
+                <div id="connectionBadge" class="connection-pill" data-mode="demo" title="Status sumber data telemetri">
+                    <span id="connectionDot" class="pulse-dot is-pulsing"></span>
+                    <span id="connectionText">Mode Demo · Siap Supabase</span>
+                </div>
+
+                <button
+                    id="btnSimulate"
+                    type="button"
+                    class="btn btn-secondary"
+                    aria-pressed="false"
+                    title="Aktifkan simulasi data real-time untuk menguji grafik dan indikator status">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polygon points="5 3 19 12 5 21 5 3" />
+                    </svg>
+                    <span id="btnSimulateText">Simulasi Live</span>
+                </button>
+
+                <button
+                    id="btnExport"
+                    type="button"
+                    onclick="exportExcel()"
+                    class="btn export-button">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                        <polyline points="7 10 12 15 17 10" />
+                        <line x1="12" y1="15" x2="12" y2="3" />
+                    </svg>
+                    Export Excel
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- =====================================================
+         MAIN DASHBOARD CONTAINER
+    ====================================================== -->
+    <main class="container">
+
+        <!-- SYSTEM HEALTH & TELEMETRY OVERVIEW STRIP -->
+        <section class="overview-strip" aria-label="Ringkasan Kesehatan Sistem">
+            <div class="overview-item">
+                <span class="overview-label">Kesehatan Sistem</span>
+                <div class="health-row">
+                    <span id="overallStatusBadge" class="status status-normal">SISTEM OPTIMAL</span>
+                </div>
+                <span id="overallStatusText" class="overview-hint">Semua parameter berada dalam batas operasional normal.</span>
+            </div>
+
+            <div class="overview-item">
+                <span class="overview-label">Estimasi Daya Mekanik</span>
+                <div class="overview-value">
+                    <span id="estimatedPower">307.6</span>
+                    <span class="unit-sm">Watt</span>
+                </div>
+                <span class="overview-hint">P = 2π · RPM · Torsi / 60</span>
+            </div>
+
+            <div class="overview-item">
+                <span class="overview-label">Total Sampel</span>
+                <div class="overview-value">
+                    <span id="sampleCount">7</span>
+                    <span class="unit-sm">titik data</span>
+                </div>
+                <span class="overview-hint">Node: ESP32-Turbine-01</span>
+            </div>
+
+            <div class="overview-item">
+                <span class="overview-label">Pembaruan Terakhir</span>
+                <div class="overview-value">
+                    <span id="lastUpdated">08:30</span>
+                    <span class="unit-sm">Waktu Lokal</span>
+                </div>
+                <span id="syncSourceHint" class="overview-hint">Dataset lokal aktif</span>
+            </div>
+        </section>
+
+        <!-- INTERACTIVE PARAMETER SUMMARY CARDS -->
+        <section aria-label="Ringkasan Parameter Sensor">
+            <div class="section-header">
+                <h2 class="section-title">Parameter Utama Sensor</h2>
+                <span class="section-subtitle">Klik kartu untuk menyorot grafik terkait</span>
+            </div>
+
+            <div class="parameter-grid">
+                <!-- CARD 1: DEBIT AIR -->
+                <article
+                    class="card"
+                    data-metric="flow"
+                    data-target-chart="flowChartCard"
+                    role="button"
+                    tabindex="0"
+                    aria-pressed="false"
+                    aria-label="Debit Air — klik untuk menyorot grafik debit air">
+                    <div class="card-header">
+                        <div class="card-identity">
+                            <div class="metric-icon" aria-hidden="true">
+                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+                                </svg>
+                            </div>
+                            <div>
+                                <div class="card-title">Debit Air</div>
+                                <div class="card-sensor">Flow Sensor · Aliran Fluida</div>
+                            </div>
+                        </div>
+                        <span id="deltaFlow" class="delta-badge">0.00 L/min</span>
+                    </div>
+
+                    <div class="metric-readout">
+                        <div id="debitAir" class="parameter-value">12.50</div>
+                        <div class="parameter-unit">L/min</div>
+                    </div>
+
+                    <div class="gauge-block">
+                        <div class="gauge-track" aria-hidden="true">
+                            <div id="safeFlow" class="gauge-safe-zone"></div>
+                            <div id="gaugeFlow" class="gauge-fill" style="width: 50%;"></div>
+                        </div>
+                        <div class="gauge-labels">
+                            <span>0</span>
+                            <span class="gauge-optimal">Optimal 8.0–18.0</span>
+                            <span>25</span>
+                        </div>
+                    </div>
+
+                    <div class="card-stats">
+                        <div class="mini-stat">
+                            <span class="mini-stat-label">Min</span>
+                            <span id="minFlow" class="mini-stat-val">10.20</span>
+                        </div>
+                        <div class="mini-stat">
+                            <span class="mini-stat-label">Rata-rata</span>
+                            <span id="avgFlow" class="mini-stat-val">11.86</span>
+                        </div>
+                        <div class="mini-stat">
+                            <span class="mini-stat-label">Maks</span>
+                            <span id="maxFlow" class="mini-stat-val">12.80</span>
+                        </div>
+                    </div>
+
+                    <div class="card-footer-hint">
+                        <span class="focus-hint-text">Klik untuk fokus grafik</span>
+                        <span>→</span>
+                    </div>
+                </article>
+
+                <!-- CARD 2: PUTARAN GENERATOR -->
+                <article
+                    class="card"
+                    data-metric="rpm"
+                    data-target-chart="rpmChartCard"
+                    role="button"
+                    tabindex="0"
+                    aria-pressed="false"
+                    aria-label="Putaran Generator — klik untuk menyorot grafik RPM generator">
+                    <div class="card-header">
+                        <div class="card-identity">
+                            <div class="metric-icon" aria-hidden="true">
+                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
+                                    <path d="M21 3v5h-5" />
+                                </svg>
+                            </div>
+                            <div>
+                                <div class="card-title">Putaran Generator</div>
+                                <div class="card-sensor">Tachometer · Kecepatan Poros</div>
+                            </div>
+                        </div>
+                        <span id="deltaRPM" class="delta-badge">0 RPM</span>
+                    </div>
+
+                    <div class="metric-readout">
+                        <div id="rpmGenerator" class="parameter-value">1250</div>
+                        <div class="parameter-unit">RPM</div>
+                    </div>
+
+                    <div class="gauge-block">
+                        <div class="gauge-track" aria-hidden="true">
+                            <div id="safeRPM" class="gauge-safe-zone"></div>
+                            <div id="gaugeRPM" class="gauge-fill" style="width: 57%;"></div>
+                        </div>
+                        <div class="gauge-labels">
+                            <span>0</span>
+                            <span class="gauge-optimal">Optimal 900–1600</span>
+                            <span>2200</span>
+                        </div>
+                    </div>
+
+                    <div class="card-stats">
+                        <div class="mini-stat">
+                            <span class="mini-stat-label">Min</span>
+                            <span id="minRPM" class="mini-stat-val">1100</span>
+                        </div>
+                        <div class="mini-stat">
+                            <span class="mini-stat-label">Rata-rata</span>
+                            <span id="avgRPM" class="mini-stat-val">1207</span>
+                        </div>
+                        <div class="mini-stat">
+                            <span class="mini-stat-label">Maks</span>
+                            <span id="maxRPM" class="mini-stat-val">1270</span>
+                        </div>
+                    </div>
+
+                    <div class="card-footer-hint">
+                        <span class="focus-hint-text">Klik untuk fokus grafik</span>
+                        <span>→</span>
+                    </div>
+                </article>
+
+                <!-- CARD 3: TORSI PROPELER -->
+                <article
+                    class="card"
+                    data-metric="torque"
+                    data-target-chart="torqueChartCard"
+                    role="button"
+                    tabindex="0"
+                    aria-pressed="false"
+                    aria-label="Torsi Propeler — klik untuk menyorot grafik torsi propeler">
+                    <div class="card-header">
+                        <div class="card-identity">
+                            <div class="metric-icon" aria-hidden="true">
+                                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="12" cy="12" r="3" />
+                                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                                </svg>
+                            </div>
+                            <div>
+                                <div class="card-title">Torsi Propeler</div>
+                                <div class="card-sensor">Torque Sensor · Beban Mekanik</div>
+                            </div>
+                        </div>
+                        <span id="deltaTorque" class="delta-badge">0.00 N·m</span>
+                    </div>
+
+                    <div class="metric-readout">
+                        <div id="torsiPropeler" class="parameter-value">2.35</div>
+                        <div class="parameter-unit">N·m</div>
+                    </div>
+
+                    <div class="gauge-block">
+                        <div class="gauge-track" aria-hidden="true">
+                            <div id="safeTorque" class="gauge-safe-zone"></div>
+                            <div id="gaugeTorque" class="gauge-fill" style="width: 47%;"></div>
+                        </div>
+                        <div class="gauge-labels">
+                            <span>0</span>
+                            <span class="gauge-optimal">Optimal 1.20–3.50</span>
+                            <span>5.0</span>
+                        </div>
+                    </div>
+
+                    <div class="card-stats">
+                        <div class="mini-stat">
+                            <span class="mini-stat-label">Min</span>
+                            <span id="minTorque" class="mini-stat-val">1.80</span>
+                        </div>
+                        <div class="mini-stat">
+                            <span class="mini-stat-label">Rata-rata</span>
+                            <span id="avgTorque" class="mini-stat-val">2.17</span>
+                        </div>
+                        <div class="mini-stat">
+                            <span class="mini-stat-label">Maks</span>
+                            <span id="maxTorque" class="mini-stat-val">2.40</span>
+                        </div>
+                    </div>
+
+                    <div class="card-footer-hint">
+                        <span class="focus-hint-text">Klik untuk fokus grafik</span>
+                        <span>→</span>
+                    </div>
+                </article>
+            </div>
+        </section>
+
+        <!-- DEDICATED OPERATIONAL STATUS INDICATORS -->
+        <section aria-label="Indikator Status Operasional">
+            <div class="section-header">
+                <h2 class="section-title">Indikator Status Operasional</h2>
+                <div class="status-legend" aria-label="Legenda Status">
+                    <span class="legend-item">
+                        <span class="legend-dot" style="background: var(--status-normal);"></span>
+                        Normal
+                    </span>
+                    <span class="legend-item">
+                        <span class="legend-dot" style="background: var(--status-warning);"></span>
+                        Peringatan
+                    </span>
+                    <span class="legend-item">
+                        <span class="legend-dot" style="background: var(--status-critical);"></span>
+                        Kritis
+                    </span>
+                </div>
+            </div>
+
+            <div class="status-section">
+                <!-- STATUS DEBIT -->
+                <div id="statusCardFlow" class="status-card" data-level="normal">
+                    <div class="status-top">
+                        <div class="status-title">Status Debit Air</div>
+                        <span id="statusDebit" class="status status-normal">NORMAL</span>
+                    </div>
+                    <p id="statusDebitDesc" class="status-desc">Aliran air stabil di dalam rentang kerja optimal.</p>
+                    <div class="status-meta">
+                        <span>Aman: 8.0–18.0 L/min</span>
+                        <span id="statusDebitReading">12.50 L/min</span>
+                    </div>
+                </div>
+
+                <!-- STATUS GENERATOR -->
+                <div id="statusCardRPM" class="status-card" data-level="normal">
+                    <div class="status-top">
+                        <div class="status-title">Status Generator</div>
+                        <span id="statusRPM" class="status status-normal">NORMAL</span>
+                    </div>
+                    <p id="statusRPMDesc" class="status-desc">Kecepatan putaran poros generator stabil.</p>
+                    <div class="status-meta">
+                        <span>Aman: 900–1600 RPM</span>
+                        <span id="statusRPMReading">1250 RPM</span>
+                    </div>
+                </div>
+
+                <!-- STATUS TORSI -->
+                <div id="statusCardTorque" class="status-card" data-level="normal">
+                    <div class="status-top">
+                        <div class="status-title">Status Torsi Propeler</div>
+                        <span id="statusTorsi" class="status status-normal">NORMAL</span>
+                    </div>
+                    <p id="statusTorsiDesc" class="status-desc">Beban torsi propeler berada pada batas aman.</p>
+                    <div class="status-meta">
+                        <span>Aman: 1.20–3.50 N·m</span>
+                        <span id="statusTorsiReading">2.35 N·m</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- CHARTS SECTION (CHART.JS) -->
+        <section aria-label="Grafik Tren Telemetri">
+            <div class="section-header">
+                <h2 class="section-title">Grafik Tren Real-Time</h2>
+                <div class="filter-group" role="group" aria-label="Filter rentang titik grafik">
+                    <button type="button" class="filter-btn is-active" data-window="all">Semua Data</button>
+                    <button type="button" class="filter-btn" data-window="10">10 Terakhir</button>
+                    <button type="button" class="filter-btn" data-window="5">5 Terakhir</button>
+                </div>
+            </div>
+
+            <div class="chart-section">
+                <!-- GRAFIK RPM -->
+                <div id="rpmChartCard" class="chart-card" style="--focus-color: var(--accent-rpm);">
+                    <div class="chart-header">
+                        <div class="chart-title-wrap">
+                            <span class="chart-dot" style="background: var(--accent-rpm);"></span>
+                            <div>
+                                <div class="chart-title">Grafik Putaran Generator</div>
+                                <div class="chart-subtitle">Kecepatan rotasi poros (RPM)</div>
+                            </div>
+                        </div>
+                        <span id="chartPillRPM" class="chart-live-pill">1250 RPM</span>
+                    </div>
+                    <div class="chart-wrapper">
+                        <canvas id="rpmChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- GRAFIK DEBIT -->
+                <div id="flowChartCard" class="chart-card" style="--focus-color: var(--accent-flow);">
+                    <div class="chart-header">
+                        <div class="chart-title-wrap">
+                            <span class="chart-dot" style="background: var(--accent-flow);"></span>
+                            <div>
+                                <div class="chart-title">Grafik Debit Air</div>
+                                <div class="chart-subtitle">Laju aliran fluida masuk (L/min)</div>
+                            </div>
+                        </div>
+                        <span id="chartPillFlow" class="chart-live-pill">12.50 L/min</span>
+                    </div>
+                    <div class="chart-wrapper">
+                        <canvas id="flowChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- GRAFIK TORSI -->
+                <div id="torqueChartCard" class="chart-card full" style="--focus-color: var(--accent-torque);">
+                    <div class="chart-header">
+                        <div class="chart-title-wrap">
+                            <span class="chart-dot" style="background: var(--accent-torque);"></span>
+                            <div>
+                                <div class="chart-title">Grafik Torsi Propeler</div>
+                                <div class="chart-subtitle">Momen puntir pada poros propeler (N·m)</div>
+                            </div>
+                        </div>
+                        <span id="chartPillTorque" class="chart-live-pill">2.35 N·m</span>
+                    </div>
+                    <div class="chart-wrapper">
+                        <canvas id="torqueChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- RECENT TELEMETRY LOG -->
+        <section class="table-card" aria-label="Log Data Terbaru">
+            <div class="table-header">
+                <div>
+                    <h2 class="section-title" style="margin-bottom: 2px;">Riwayat Pembacaan Terbaru</h2>
+                    <span class="section-subtitle">Menampilkan hingga 8 data terakhir yang siap diekspor ke Excel</span>
+                </div>
+                <span id="tableCountBadge" class="chart-live-pill">7 baris</span>
+            </div>
+
+            <div class="table-scroll">
+                <table class="telemetry-table">
+                    <thead>
+                        <tr>
+                            <th>Waktu</th>
+                            <th>Debit Air</th>
+                            <th>Generator</th>
+                            <th>Torsi Propeler</th>
+                            <th>Daya (Est.)</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="telemetryTableBody"></tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- =====================================================
+         FOOTER
+    ====================================================== -->
+    <footer>
+        <div class="footer-inner">
+            <span>Generator &amp; Propeller Monitoring System</span>
+            <span class="footer-stack">ESP32 · Chart.js · SheetJS · Supabase Ready</span>
+        </div>
+    </footer>
+
+    <!-- TOAST NOTIFICATION -->
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <!-- =====================================================
+         EXTERNAL LIBRARIES (CHART.JS, SHEETJS, SUPABASE SDK)
+    ====================================================== -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+
+    <!--
+        Aktifkan script Supabase di bawah ini saat sudah siap menyambungkan ke proyek Supabase:
+        <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    -->
+
+    <script>
+        /* =====================================================
+           1. KONFIGURASI SUPABASE & AMBANG BATAS SENSOR
+           -----------------------------------------------------
+           Struktur tabel Supabase yang direkomendasikan:
+           CREATE TABLE public.sensor_logs (
+               id BIGSERIAL PRIMARY KEY,
+               created_at TIMESTAMPTZ DEFAULT NOW(),
+               debit_air DOUBLE PRECISION NOT NULL,
+               rpm_generator DOUBLE PRECISION NOT NULL,
+               torsi_propeler DOUBLE PRECISION NOT NULL
+           );
+        ===================================================== */
+        const SUPABASE_CONFIG = {
+            enabled: false, // Ubah ke true setelah memasukkan URL & Anon Key Supabase
+            url: "https://PROJECT_ID.supabase.co",
+            anonKey: "YOUR_SUPABASE_ANON_KEY",
+            tableName: "sensor_logs",
+            initialLimit: 30,
+            maxPoints: 60,
+            columns: {
+                timestamp: "created_at",
+                flow: "debit_air",
+                rpm: "rpm_generator",
+                torque: "torsi_propeler"
+            }
+        };
+
+        const THRESHOLDS = {
+            flow: {
+                label: "Debit Air",
+                unit: "L/min",
+                decimals: 2,
+                minNormal: 8.0,
+                maxNormal: 18.0,
+                minWarn: 4.0,
+                maxWarn: 22.0,
+                scaleMax: 25
+            },
+            rpm: {
+                label: "Putaran Generator",
+                unit: "RPM",
+                decimals: 0,
+                minNormal: 900,
+                maxNormal: 1600,
+                minWarn: 500,
+                maxWarn: 1900,
+                scaleMax: 2200
+            },
+            torque: {
+                label: "Torsi Propeler",
+                unit: "N·m",
+                decimals: 2,
+                minNormal: 1.2,
+                maxNormal: 3.5,
+                minWarn: 0.5,
+                maxWarn: 4.5,
+                scaleMax: 5.0
+            }
+        };
+
+        /* =====================================================
+           2. DATA AWAL (DEMO FALLBACK SEBELUM SUPABASE AKTIF)
+        ===================================================== */
+        let waktu = ["08:00", "08:05", "08:10", "08:15", "08:20", "08:25", "08:30"];
+        let dataRPM = [1100, 1150, 1200, 1250, 1230, 1270, 1250];
+        let dataFlow = [10.2, 11.1, 11.8, 12.5, 12.1, 12.8, 12.5];
+        let dataTorque = [1.80, 1.95, 2.10, 2.35, 2.25, 2.40, 2.35];
+
+        const appState = {
+            windowSize: "all",       // "all" | 10 | 5
+            focusedMetric: null,     // "flow" | "rpm" | "torque" | null
+            isSimulating: false,
+            simIntervalId: null,
+            simTick: 0,
+            toastTimeoutId: null
+        };
+
+        /* =====================================================
+           3. HELPER STATISTIK, FORMAT & EVALUASI STATUS
+        ===================================================== */
+        function formatNumber(val, decimals) {
+            if (!Number.isFinite(val)) return "--";
+            return val.toFixed(decimals);
+        }
+
+        function computeStats(arr) {
+            if (!arr.length) return { min: NaN, max: NaN, avg: NaN, latest: NaN, prev: NaN };
+            let min = arr[0];
+            let max = arr[0];
+            let sum = 0;
+            for (const v of arr) {
+                if (v < min) min = v;
+                if (v > max) max = v;
+                sum += v;
+            }
+            return {
+                min,
+                max,
+                avg: sum / arr.length,
+                latest: arr[arr.length - 1],
+                prev: arr.length > 1 ? arr[arr.length - 2] : NaN
+            };
+        }
+
+        function calculateMechanicalPower(rpm, torque) {
+            if (!Number.isFinite(rpm) || !Number.isFinite(torque)) return NaN;
+            return (2 * Math.PI * rpm * torque) / 60;
+        }
+
+        function evaluateStatus(metricKey, value) {
+            const cfg = THRESHOLDS[metricKey];
+            if (!Number.isFinite(value)) {
+                return {
+                    level: "idle",
+                    label: "MENUNGGU",
+                    className: "status-idle",
+                    desc: "Belum ada pembacaan sensor yang diterima."
+                };
+            }
+
+            if (value < cfg.minWarn) {
+                return {
+                    level: "critical",
+                    label: "KRITIS RENDAH",
+                    className: "status-critical",
+                    desc: `${cfg.label} jauh di bawah batas minimum aman (${cfg.minWarn} ${cfg.unit}). Periksa aliran atau sensor.`
+                };
+            }
+            if (value > cfg.maxWarn) {
+                return {
+                    level: "critical",
+                    label: "KRITIS TINGGI",
+                    className: "status-critical",
+                    desc: `${cfg.label} melampaui batas maksimum (${cfg.maxWarn} ${cfg.unit}). Risiko beban berlebih.`
+                };
+            }
+            if (value < cfg.minNormal) {
+                return {
+                    level: "warning",
+                    label: "PERINGATAN",
+                    className: "status-warning",
+                    desc: `${cfg.label} berada di bawah rentang optimal (${cfg.minNormal}–${cfg.maxNormal} ${cfg.unit}).`
+                };
+            }
+            if (value > cfg.maxNormal) {
+                return {
+                    level: "warning",
+                    label: "PERINGATAN",
+                    className: "status-warning",
+                    desc: `${cfg.label} mendekati batas atas (${cfg.minNormal}–${cfg.maxNormal} ${cfg.unit}). Pantau beban.`
+                };
+            }
+
+            return {
+                level: "normal",
+                label: "NORMAL",
+                className: "status-normal",
+                desc: `${cfg.label} stabil di dalam rentang optimal (${cfg.minNormal}–${cfg.maxNormal} ${cfg.unit}).`
+            };
+        }
+
+        function formatTimestamp(raw) {
+            if (!raw) return "--:--";
+            if (typeof raw === "string" && /^\d{2}:\d{2}(:\d{2})?$/.test(raw.trim())) {
+                return raw.trim();
+            }
+            const parsed = new Date(raw);
+            if (Number.isNaN(parsed.getTime())) return String(raw);
+            return parsed.toLocaleTimeString("id-ID", {
+                hour: "2-digit",
+                minute: "2-digit",
+                second: "2-digit",
+                hour12: false
+            });
+        }
+
+        function getSlicedSeries() {
+            const total = waktu.length;
+            if (appState.windowSize === "all") {
+                return { labels: waktu, rpm: dataRPM, flow: dataFlow, torque: dataTorque };
+            }
+            const limit = Number(appState.windowSize);
+            const start = Math.max(0, total - limit);
+            return {
+                labels: waktu.slice(start),
+                rpm: dataRPM.slice(start),
+                flow: dataFlow.slice(start),
+                torque: dataTorque.slice(start)
+            };
+        }
+
+        /* =====================================================
+           4. INISIALISASI GRAFIK CHART.JS (DARK MODE)
+        ===================================================== */
+        let rpmChart = null;
+        let flowChart = null;
+        let torqueChart = null;
+
+        function createLineGradient(ctx, rgbaTop, rgbaBottom) {
+            const gradient = ctx.createLinearGradient(0, 0, 0, 280);
+            gradient.addColorStop(0, rgbaTop);
+            gradient.addColorStop(1, rgbaBottom);
+            return gradient;
+        }
+
+        function buildChartOptions(yUnit, beginAtZero) {
+            return {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: {
+                    mode: "index",
+                    intersect: false
+                },
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    tooltip: {
+                        backgroundColor: "rgba(13, 20, 36, 0.96)",
+                        titleColor: "#f1f5f9",
+                        bodyColor: "#cbd5e1",
+                        borderColor: "rgba(148, 163, 184, 0.28)",
+                        borderWidth: 1,
+                        padding: 12,
+                        cornerRadius: 10,
+                        displayColors: true,
+                        callbacks: {
+                            label(ctx) {
+                                const val = ctx.parsed.y;
+                                const formatted = yUnit === "RPM" ? val.toFixed(0) : val.toFixed(2);
+                                return ` ${ctx.dataset.label}: ${formatted} ${yUnit}`;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        border: {
+                            display: false
+                        },
+                        grid: {
+                            color: "rgba(148, 163, 184, 0.07)"
+                        },
+                        ticks: {
+                            color: "#94a3b8",
+                            maxTicksLimit: 7,
+                            font: {
+                                family: '"JetBrains Mono", monospace',
+                                size: 11
+                            }
+                        }
+                    },
+                    y: {
+                        beginAtZero,
+                        border: {
+                            display: false
+                        },
+                        grid: {
+                            color: "rgba(148, 163, 184, 0.1)"
+                        },
+                        ticks: {
+                            color: "#94a3b8",
+                            font: {
+                                family: '"JetBrains Mono", monospace',
+                                size: 11
+                            }
+                        },
+                        title: {
+                            display: true,
+                            text: yUnit,
+                            color: "#64748b",
+                            font: {
+                                family: '"Inter", sans-serif',
+                                size: 11,
+                                weight: "600"
+                            }
+                        }
+                    }
+                }
+            };
+        }
+
+        function initCharts() {
+            if (typeof Chart === "undefined") {
+                document.querySelectorAll(".chart-wrapper").forEach((wrapper) => {
+                    wrapper.innerHTML = '<div class="chart-fallback">Chart.js belum termuat (periksa koneksi internet untuk memuat CDN Chart.js).</div>';
+                });
+                return;
+            }
+
+            const rpmCtx = document.getElementById("rpmChart").getContext("2d");
+            const flowCtx = document.getElementById("flowChart").getContext("2d");
+            const torqueCtx = document.getElementById("torqueChart").getContext("2d");
+
+            rpmChart = new Chart(rpmCtx, {
+                type: "line",
+                data: {
+                    labels: [...waktu],
+                    datasets: [{
+                        label: "Putaran Generator",
+                        data: [...dataRPM],
+                        borderColor: "#60a5fa",
+                        backgroundColor: createLineGradient(rpmCtx, "rgba(96, 165, 250, 0.30)", "rgba(96, 165, 250, 0.0)"),
+                        borderWidth: 2.5,
+                        tension: 0.35,
+                        fill: true,
+                        pointRadius: 3.5,
+                        pointHoverRadius: 6,
+                        pointBackgroundColor: "#0d1424",
+                        pointBorderColor: "#60a5fa",
+                        pointBorderWidth: 2
+                    }]
+                },
+                options: buildChartOptions("RPM", false)
+            });
+
+            flowChart = new Chart(flowCtx, {
+                type: "line",
+                data: {
+                    labels: [...waktu],
+                    datasets: [{
+                        label: "Debit Air",
+                        data: [...dataFlow],
+                        borderColor: "#22d3ee",
+                        backgroundColor: createLineGradient(flowCtx, "rgba(34, 211, 238, 0.28)", "rgba(34, 211, 238, 0.0)"),
+                        borderWidth: 2.5,
+                        tension: 0.35,
+                        fill: true,
+                        pointRadius: 3.5,
+                        pointHoverRadius: 6,
+                        pointBackgroundColor: "#0d1424",
+                        pointBorderColor: "#22d3ee",
+                        pointBorderWidth: 2
+                    }]
+                },
+                options: buildChartOptions("L/min", true)
+            });
+
+            torqueChart = new Chart(torqueCtx, {
+                type: "line",
+                data: {
+                    labels: [...waktu],
+                    datasets: [{
+                        label: "Torsi Propeler",
+                        data: [...dataTorque],
+                        borderColor: "#c084fc",
+                        backgroundColor: createLineGradient(torqueCtx, "rgba(192, 132, 252, 0.28)", "rgba(192, 132, 252, 0.0)"),
+                        borderWidth: 2.5,
+                        tension: 0.35,
+                        fill: true,
+                        pointRadius: 3.5,
+                        pointHoverRadius: 6,
+                        pointBackgroundColor: "#0d1424",
+                        pointBorderColor: "#c084fc",
+                        pointBorderWidth: 2
+                    }]
+                },
+                options: buildChartOptions("N·m", true)
+            });
+        }
+
+        function updateCharts() {
+            const sliced = getSlicedSeries();
+            if (rpmChart) {
+                rpmChart.data.labels = sliced.labels;
+                rpmChart.data.datasets[0].data = sliced.rpm;
+                rpmChart.update("none");
+            }
+            if (flowChart) {
+                flowChart.data.labels = sliced.labels;
+                flowChart.data.datasets[0].data = sliced.flow;
+                flowChart.update("none");
+            }
+            if (torqueChart) {
+                torqueChart.data.labels = sliced.labels;
+                torqueChart.data.datasets[0].data = sliced.torque;
+                torqueChart.update("none");
+            }
+        }
+
+        /* =====================================================
+           5. UPDATE UI (KPI, GAUGE, STATUS, TABEL)
+        ===================================================== */
+        function initSafeZoneBands() {
+            const setZone = (elId, cfg) => {
+                const el = document.getElementById(elId);
+                if (!el) return;
+                const leftPct = (cfg.minNormal / cfg.scaleMax) * 100;
+                const widthPct = ((cfg.maxNormal - cfg.minNormal) / cfg.scaleMax) * 100;
+                el.style.left = `${Math.max(0, Math.min(100, leftPct))}%`;
+                el.style.width = `${Math.max(0, Math.min(100 - leftPct, widthPct))}%`;
+            };
+
+            setZone("safeFlow", THRESHOLDS.flow);
+            setZone("safeRPM", THRESHOLDS.rpm);
+            setZone("safeTorque", THRESHOLDS.torque);
+        }
+
+        function updateDeltaBadge(elId, latest, prev, decimals, unit) {
+            const el = document.getElementById(elId);
+            if (!el) return;
+            el.classList.remove("up", "down");
+
+            if (!Number.isFinite(latest) || !Number.isFinite(prev)) {
+                el.textContent = "Data awal";
+                return;
+            }
+
+            const diff = latest - prev;
+            if (Math.abs(diff) < Math.pow(10, -decimals) / 2) {
+                el.textContent = `0 ${unit}`;
+                return;
+            }
+
+            const sign = diff > 0 ? "▲ +" : "▼ ";
+            el.classList.add(diff > 0 ? "up" : "down");
+            el.textContent = `${sign}${diff.toFixed(decimals)} ${unit}`;
+        }
+
+        function updateStatusCard(cardId, badgeId, descId, readingId, statusObj, readingText) {
+            const card = document.getElementById(cardId);
+            const badge = document.getElementById(badgeId);
+            const desc = document.getElementById(descId);
+            const reading = document.getElementById(readingId);
+
+            if (card) card.dataset.level = statusObj.level;
+            if (badge) {
+                badge.className = `status ${statusObj.className}`;
+                badge.textContent = statusObj.label;
+            }
+            if (desc) desc.textContent = statusObj.desc;
+            if (reading) reading.textContent = readingText;
+        }
+
+        function updateDashboardUI() {
+            const flowStats = computeStats(dataFlow);
+            const rpmStats = computeStats(dataRPM);
+            const torqueStats = computeStats(dataTorque);
+
+            // 1. KPI Primary Values
+            document.getElementById("debitAir").textContent = formatNumber(flowStats.latest, 2);
+            document.getElementById("rpmGenerator").textContent = formatNumber(rpmStats.latest, 0);
+            document.getElementById("torsiPropeler").textContent = formatNumber(torqueStats.latest, 2);
+
+            // 2. Deltas
+            updateDeltaBadge("deltaFlow", flowStats.latest, flowStats.prev, 2, "L/min");
+            updateDeltaBadge("deltaRPM", rpmStats.latest, rpmStats.prev, 0, "RPM");
+            updateDeltaBadge("deltaTorque", torqueStats.latest, torqueStats.prev, 2, "N·m");
+
+            // 3. Mini Stats (Min / Avg / Max)
+            document.getElementById("minFlow").textContent = formatNumber(flowStats.min, 2);
+            document.getElementById("avgFlow").textContent = formatNumber(flowStats.avg, 2);
+            document.getElementById("maxFlow").textContent = formatNumber(flowStats.max, 2);
+
+            document.getElementById("minRPM").textContent = formatNumber(rpmStats.min, 0);
+            document.getElementById("avgRPM").textContent = formatNumber(rpmStats.avg, 0);
+            document.getElementById("maxRPM").textContent = formatNumber(rpmStats.max, 0);
+
+            document.getElementById("minTorque").textContent = formatNumber(torqueStats.min, 2);
+            document.getElementById("avgTorque").textContent = formatNumber(torqueStats.avg, 2);
+            document.getElementById("maxTorque").textContent = formatNumber(torqueStats.max, 2);
+
+            // 4. Visual Range Gauges
+            const setGauge = (elId, val, scaleMax) => {
+                const el = document.getElementById(elId);
+                if (!el) return;
+                const pct = Number.isFinite(val) ? Math.max(0, Math.min(100, (val / scaleMax) * 100)) : 0;
+                el.style.width = `${pct.toFixed(1)}%`;
+            };
+            setGauge("gaugeFlow", flowStats.latest, THRESHOLDS.flow.scaleMax);
+            setGauge("gaugeRPM", rpmStats.latest, THRESHOLDS.rpm.scaleMax);
+            setGauge("gaugeTorque", torqueStats.latest, THRESHOLDS.torque.scaleMax);
+
+            // 5. Status Indicators per Sensor
+            const flowSt = evaluateStatus("flow", flowStats.latest);
+            const rpmSt = evaluateStatus("rpm", rpmStats.latest);
+            const torqueSt = evaluateStatus("torque", torqueStats.latest);
+
+            updateStatusCard("statusCardFlow", "statusDebit", "statusDebitDesc", "statusDebitReading", flowSt, `${formatNumber(flowStats.latest, 2)} L/min`);
+            updateStatusCard("statusCardRPM", "statusRPM", "statusRPMDesc", "statusRPMReading", rpmSt, `${formatNumber(rpmStats.latest, 0)} RPM`);
+            updateStatusCard("statusCardTorque", "statusTorsi", "statusTorsiDesc", "statusTorsiReading", torqueSt, `${formatNumber(torqueStats.latest, 2)} N·m`);
+
+            // 6. Overall System Health & Overview Strip
+            const levels = [flowSt.level, rpmSt.level, torqueSt.level];
+            const overallBadge = document.getElementById("overallStatusBadge");
+            const overallText = document.getElementById("overallStatusText");
+
+            if (levels.includes("critical")) {
+                overallBadge.className = "status status-critical";
+                overallBadge.textContent = "KONDISI KRITIS";
+                overallText.textContent = "Terdeteksi parameter di luar batas aman — segera lakukan inspeksi.";
+            } else if (levels.includes("warning")) {
+                overallBadge.className = "status status-warning";
+                overallBadge.textContent = "PERLU PERHATIAN";
+                overallText.textContent = "Satu atau lebih parameter mendekati ambang batas operasional.";
+            } else if (levels.every((l) => l === "idle")) {
+                overallBadge.className = "status status-idle";
+                overallBadge.textContent = "MENUNGGU DATA";
+                overallText.textContent = "Menunggu paket telemetri pertama dari ESP32 / Supabase.";
+            } else {
+                overallBadge.className = "status status-normal";
+                overallBadge.textContent = "SISTEM OPTIMAL";
+                overallText.textContent = "Semua parameter berada dalam batas operasional normal.";
+            }
+
+            const powerW = calculateMechanicalPower(rpmStats.latest, torqueStats.latest);
+            document.getElementById("estimatedPower").textContent = formatNumber(powerW, 1);
+            document.getElementById("sampleCount").textContent = String(waktu.length);
+            document.getElementById("lastUpdated").textContent = waktu.length ? waktu[waktu.length - 1] : "--:--";
+
+            // 7. Chart Live Pills
+            document.getElementById("chartPillRPM").textContent = `${formatNumber(rpmStats.latest, 0)} RPM`;
+            document.getElementById("chartPillFlow").textContent = `${formatNumber(flowStats.latest, 2)} L/min`;
+            document.getElementById("chartPillTorque").textContent = `${formatNumber(torqueStats.latest, 2)} N·m`;
+
+            // 8. Charts & Recent Table
+            updateCharts();
+            renderTelemetryTable();
+        }
+
+        function renderTelemetryTable() {
+            const tbody = document.getElementById("telemetryTableBody");
+            const countBadge = document.getElementById("tableCountBadge");
+            countBadge.textContent = `${waktu.length} baris`;
+
+            if (!waktu.length) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color: var(--text-muted); font-family: var(--font-sans); padding: 24px;">Belum ada data telemetri yang tercatat.</td></tr>';
+                return;
+            }
+
+            const rowsHtml = [];
+            const startIdx = Math.max(0, waktu.length - 8);
+
+            for (let i = waktu.length - 1; i >= startIdx; i--) {
+                const f = dataFlow[i];
+                const r = dataRPM[i];
+                const t = dataTorque[i];
+                const p = calculateMechanicalPower(r, t);
+
+                const rowStatuses = [
+                    evaluateStatus("flow", f).level,
+                    evaluateStatus("rpm", r).level,
+                    evaluateStatus("torque", t).level
+                ];
+
+                let rowClass = "status-normal";
+                let rowLabel = "Normal";
+                if (rowStatuses.includes("critical")) {
+                    rowClass = "status-critical";
+                    rowLabel = "Kritis";
+                } else if (rowStatuses.includes("warning")) {
+                    rowClass = "status-warning";
+                    rowLabel = "Peringatan";
+                }
+
+                rowsHtml.push(`
+                    <tr>
+                        <td>${waktu[i]}</td>
+                        <td style="color: var(--accent-flow);">${formatNumber(f, 2)} L/min</td>
+                        <td style="color: var(--accent-rpm);">${formatNumber(r, 0)} RPM</td>
+                        <td style="color: var(--accent-torque);">${formatNumber(t, 2)} N·m</td>
+                        <td style="color: var(--accent-power);">${formatNumber(p, 1)} W</td>
+                        <td class="status-cell">
+                            <span class="mini-badge ${rowClass}">${rowLabel}</span>
+                        </td>
+                    </tr>
+                `);
+            }
+
+            tbody.innerHTML = rowsHtml.join("");
+        }
+
+        /* =====================================================
+           6. DATA MUTATION API (DIGUNAKAN OLEH SUPABASE & SIMULASI)
+        ===================================================== */
+        function setTelemetryData(points) {
+            waktu = [];
+            dataFlow = [];
+            dataRPM = [];
+            dataTorque = [];
+
+            const sliced = points.slice(-SUPABASE_CONFIG.maxPoints);
+            for (const pt of sliced) {
+                waktu.push(formatTimestamp(pt.time));
+                dataFlow.push(Number(pt.flow));
+                dataRPM.push(Number(pt.rpm));
+                dataTorque.push(Number(pt.torque));
+            }
+            updateDashboardUI();
+        }
+
+        function appendTelemetryPoint(point) {
+            waktu.push(formatTimestamp(point.time));
+            dataFlow.push(Number(point.flow));
+            dataRPM.push(Number(point.rpm));
+            dataTorque.push(Number(point.torque));
+
+            if (waktu.length > SUPABASE_CONFIG.maxPoints) {
+                waktu.shift();
+                dataFlow.shift();
+                dataRPM.shift();
+                dataTorque.shift();
+            }
+
+            updateDashboardUI();
+        }
+
+        function setConnectionStatus(mode, text, hintText) {
+            const badge = document.getElementById("connectionBadge");
+            const textEl = document.getElementById("connectionText");
+            const dotEl = document.getElementById("connectionDot");
+            const hintEl = document.getElementById("syncSourceHint");
+
+            badge.dataset.mode = mode;
+            textEl.textContent = text;
+            dotEl.classList.toggle("is-pulsing", mode === "live" || mode === "supabase" || mode === "demo");
+            if (hintEl && hintText) hintEl.textContent = hintText;
+        }
+
+        /* =====================================================
+           7. SUPABASE INTEGRATION LAYER (SIAP DISAMBUNGKAN)
+        ===================================================== */
+        const SupabaseService = {
+            client: null,
+            channel: null,
+
+            isReady() {
+                return (
+                    SUPABASE_CONFIG.enabled &&
+                    SUPABASE_CONFIG.url &&
+                    !SUPABASE_CONFIG.url.includes("PROJECT_ID") &&
+                    SUPABASE_CONFIG.anonKey &&
+                    !SUPABASE_CONFIG.anonKey.includes("YOUR_SUPABASE_ANON_KEY") &&
+                    typeof window.supabase !== "undefined"
+                );
+            },
+
+            mapRow(row) {
+                const cols = SUPABASE_CONFIG.columns;
+                return {
+                    time: row[cols.timestamp],
+                    flow: Number(row[cols.flow]),
+                    rpm: Number(row[cols.rpm]),
+                    torque: Number(row[cols.torque])
+                };
+            },
+
+            async connect() {
+                if (!this.isReady()) {
+                    setConnectionStatus(
+                        "demo",
+                        "Mode Demo · Siap Supabase",
+                        "Dataset lokal aktif (isi SUPABASE_CONFIG untuk live DB)"
+                    );
+                    return false;
+                }
+
+                try {
+                    this.client = window.supabase.createClient(
+                        SUPABASE_CONFIG.url,
+                        SUPABASE_CONFIG.anonKey
+                    );
+
+                    await this.fetchInitialData();
+                    this.subscribeRealtime();
+
+                    setConnectionStatus(
+                        "supabase",
+                        "Supabase Realtime Aktif",
+                        `Tersinkron ke tabel "${SUPABASE_CONFIG.tableName}"`
+                    );
+                    return true;
+                } catch (err) {
+                    console.error("[Supabase] Gagal terhubung:", err);
+                    setConnectionStatus(
+                        "offline",
+                        "Koneksi Supabase Gagal",
+                        "Menampilkan data fallback lokal"
+                    );
+                    showToast("Gagal terhubung ke Supabase. Cek URL, Anon Key, dan RLS policy.", "error");
+                    return false;
+                }
+            },
+
+            async fetchInitialData() {
+                const cols = SUPABASE_CONFIG.columns;
+                const { data, error } = await this.client
+                    .from(SUPABASE_CONFIG.tableName)
+                    .select(`${cols.timestamp}, ${cols.flow}, ${cols.rpm}, ${cols.torque}`)
+                    .order(cols.timestamp, { ascending: false })
+                    .limit(SUPABASE_CONFIG.initialLimit);
+
+                if (error) throw error;
+                if (Array.isArray(data) && data.length > 0) {
+                    const chronological = data.reverse().map((row) => this.mapRow(row));
+                    setTelemetryData(chronological);
+                }
+            },
+
+            subscribeRealtime() {
+                if (this.channel) {
+                    this.client.removeChannel(this.channel);
+                }
+
+                this.channel = this.client
+                    .channel(`realtime-${SUPABASE_CONFIG.tableName}`)
+                    .on(
+                        "postgres_changes",
+                        {
+                            event: "INSERT",
+                            schema: "public",
+                            table: SUPABASE_CONFIG.tableName
+                        },
+                        (payload) => {
+                            if (payload && payload.new) {
+                                appendTelemetryPoint(this.mapRow(payload.new));
+                            }
+                        }
+                    )
+                    .subscribe();
+            },
+
+            disconnect() {
+                if (this.client && this.channel) {
+                    this.client.removeChannel(this.channel);
+                    this.channel = null;
+                }
+            }
+        };
+
+        /* =====================================================
+           8. INTERAKSI UI (KARTU INTERAKTIF, FILTER & SIMULASI)
+        ===================================================== */
+        function setupInteractiveCards() {
+            const cards = document.querySelectorAll(".parameter-grid .card");
+            const chartCards = document.querySelectorAll(".chart-card");
+
+            function applyFocus(metricKey, scrollToChart) {
+                const nextMetric = appState.focusedMetric === metricKey ? null : metricKey;
+                appState.focusedMetric = nextMetric;
+
+                cards.forEach((card) => {
+                    const isSelected = card.dataset.metric === nextMetric;
+                    card.classList.toggle("is-active", isSelected);
+                    card.setAttribute("aria-pressed", String(isSelected));
+                    const hint = card.querySelector(".focus-hint-text");
+                    if (hint) {
+                        hint.textContent = isSelected ? "Grafik disorot (klik lagi untuk reset)" : "Klik untuk fokus grafik";
+                    }
+                });
+
+                chartCards.forEach((c) => c.classList.remove("is-focused"));
+
+                if (nextMetric) {
+                    const activeCard = document.querySelector(`.card[data-metric="${nextMetric}"]`);
+                    const targetChartId = activeCard ? activeCard.dataset.targetChart : null;
+                    const targetChart = targetChartId ? document.getElementById(targetChartId) : null;
+                    if (targetChart) {
+                        targetChart.classList.add("is-focused");
+                        if (scrollToChart) {
+                            targetChart.scrollIntoView({ behavior: "smooth", block: "center" });
+                        }
+                    }
+                }
+            }
+
+            cards.forEach((card) => {
+                card.addEventListener("click", () => applyFocus(card.dataset.metric, true));
+                card.addEventListener("keydown", (event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        applyFocus(card.dataset.metric, true);
+                    }
+                });
+            });
+        }
+
+        function setupWindowFilters() {
+            const buttons = document.querySelectorAll(".filter-btn");
+            buttons.forEach((btn) => {
+                btn.addEventListener("click", () => {
+                    appState.windowSize = btn.dataset.window;
+                    buttons.forEach((b) => b.classList.toggle("is-active", b === btn));
+                    updateCharts();
+                });
+            });
+        }
+
+        function setupSimulationToggle() {
+            const btn = document.getElementById("btnSimulate");
+            const btnText = document.getElementById("btnSimulateText");
+
+            btn.addEventListener("click", () => {
+                if (appState.isSimulating) {
+                    clearInterval(appState.simIntervalId);
+                    appState.simIntervalId = null;
+                    appState.isSimulating = false;
+                    btn.setAttribute("aria-pressed", "false");
+                    btnText.textContent = "Simulasi Live";
+                    setConnectionStatus("demo", "Mode Demo · Siap Supabase", "Simulasi dihentikan");
+                    showToast("Simulasi real-time dihentikan.");
+                    return;
+                }
+
+                appState.isSimulating = true;
+                btn.setAttribute("aria-pressed", "true");
+                btnText.textContent = "Hentikan Simulasi";
+                setConnectionStatus("live", "Live Simulasi Aktif", "Pembaruan simulasi tiap 2.5 detik");
+                showToast("Simulasi telemetri real-time dimulai.", "success");
+
+                const pushSimulatedReading = () => {
+                    appState.simTick += 1;
+                    const wave = Math.sin(appState.simTick * 0.55);
+                    const lastFlow = dataFlow.length ? dataFlow[dataFlow.length - 1] : 12.5;
+                    const lastRPM = dataRPM.length ? dataRPM[dataRPM.length - 1] : 1250;
+                    const lastTorque = dataTorque.length ? dataTorque[dataTorque.length - 1] : 2.35;
+
+                    const nextFlow = Math.max(2.5, Math.min(23.5, lastFlow + wave * 1.1 + (Math.random() - 0.48) * 1.2));
+                    const nextRPM = Math.max(420, Math.min(2050, Math.round(lastRPM + wave * 85 + (Math.random() - 0.48) * 90)));
+                    const nextTorque = Math.max(0.4, Math.min(4.7, lastTorque + wave * 0.22 + (Math.random() - 0.48) * 0.28));
+
+                    appendTelemetryPoint({
+                        time: new Date(),
+                        flow: Number(nextFlow.toFixed(2)),
+                        rpm: nextRPM,
+                        torque: Number(nextTorque.toFixed(2))
+                    });
+                };
+
+                pushSimulatedReading();
+                appState.simIntervalId = setInterval(pushSimulatedReading, 2500);
+            });
+        }
+
+        function showToast(message, type = "info") {
+            const toast = document.getElementById("toast");
+            if (!toast) return;
+            toast.textContent = message;
+            toast.dataset.type = type;
+            toast.classList.add("is-visible");
+
+            if (appState.toastTimeoutId) clearTimeout(appState.toastTimeoutId);
+            appState.toastTimeoutId = setTimeout(() => {
+                toast.classList.remove("is-visible");
+            }, 3400);
+        }
+
+        /* =====================================================
+           9. EXPORT DATA EXCEL (SHEETJS)
+        ===================================================== */
+        function exportExcel() {
+            if (typeof XLSX === "undefined") {
+                showToast("Library SheetJS belum termuat. Periksa koneksi internet Anda.", "error");
+                return;
+            }
+
+            if (!waktu.length) {
+                showToast("Belum ada data untuk diekspor ke Excel.", "error");
+                return;
+            }
+
+            const dataExcel = [[
+                "Waktu",
+                "Debit Air (L/min)",
+                "Putaran Generator (RPM)",
+                "Torsi Propeler (N·m)",
+                "Estimasi Daya (W)",
+                "Status Debit",
+                "Status Generator",
+                "Status Torsi"
+            ]];
+
+            for (let i = 0; i < waktu.length; i++) {
+                const flowVal = dataFlow[i];
+                const rpmVal = dataRPM[i];
+                const torqueVal = dataTorque[i];
+                const powerVal = Number(calculateMechanicalPower(rpmVal, torqueVal).toFixed(2));
+
+                dataExcel.push([
+                    waktu[i],
+                    flowVal,
+                    rpmVal,
+                    torqueVal,
+                    powerVal,
+                    evaluateStatus("flow", flowVal).label,
+                    evaluateStatus("rpm", rpmVal).label,
+                    evaluateStatus("torque", torqueVal).label
+                ]);
+            }
+
+            const worksheet = XLSX.utils.aoa_to_sheet(dataExcel);
+            worksheet["!cols"] = [
+                { wch: 12 },
+                { wch: 18 },
+                { wch: 24 },
+                { wch: 21 },
+                { wch: 18 },
+                { wch: 16 },
+                { wch: 18 },
+                { wch: 16 }
+            ];
+
+            const flowStats = computeStats(dataFlow);
+            const rpmStats = computeStats(dataRPM);
+            const torqueStats = computeStats(dataTorque);
+
+            const summarySheetData = [
+                ["Parameter", "Nilai Terakhir", "Minimum", "Rata-rata", "Maksimum", "Rentang Normal", "Status Terkini"],
+                [
+                    "Debit Air (L/min)",
+                    Number(flowStats.latest.toFixed(2)),
+                    Number(flowStats.min.toFixed(2)),
+                    Number(flowStats.avg.toFixed(2)),
+                    Number(flowStats.max.toFixed(2)),
+                    `${THRESHOLDS.flow.minNormal} - ${THRESHOLDS.flow.maxNormal}`,
+                    evaluateStatus("flow", flowStats.latest).label
+                ],
+                [
+                    "Putaran Generator (RPM)",
+                    Math.round(rpmStats.latest),
+                    Math.round(rpmStats.min),
+                    Math.round(rpmStats.avg),
+                    Math.round(rpmStats.max),
+                    `${THRESHOLDS.rpm.minNormal} - ${THRESHOLDS.rpm.maxNormal}`,
+                    evaluateStatus("rpm", rpmStats.latest).label
+                ],
+                [
+                    "Torsi Propeler (N·m)",
+                    Number(torqueStats.latest.toFixed(2)),
+                    Number(torqueStats.min.toFixed(2)),
+                    Number(torqueStats.avg.toFixed(2)),
+                    Number(torqueStats.max.toFixed(2)),
+                    `${THRESHOLDS.torque.minNormal} - ${THRESHOLDS.torque.maxNormal}`,
+                    evaluateStatus("torque", torqueStats.latest).label
+                ]
+            ];
+
+            const summarySheet = XLSX.utils.aoa_to_sheet(summarySheetData);
+            summarySheet["!cols"] = [
+                { wch: 25 },
+                { wch: 15 },
+                { wch: 12 },
+                { wch: 12 },
+                { wch: 12 },
+                { wch: 16 },
+                { wch: 16 }
+            ];
+
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "Data Monitoring");
+            XLSX.utils.book_append_sheet(workbook, summarySheet, "Ringkasan");
+
+            const now = new Date();
+            const tahun = now.getFullYear();
+            const bulan = String(now.getMonth() + 1).padStart(2, "0");
+            const hari = String(now.getDate()).padStart(2, "0");
+            const namaFile = `Data_Generator_Propeler_${tahun}-${bulan}-${hari}.xlsx`;
+
+            XLSX.writeFile(workbook, namaFile);
+            showToast(`Berhasil mengunduh ${namaFile}`, "success");
+        }
+
+        /* =====================================================
+           10. BOOTSTRAP APLIKASI
+        ===================================================== */
+        document.addEventListener("DOMContentLoaded", async () => {
+            initSafeZoneBands();
+            initCharts();
+            setupInteractiveCards();
+            setupWindowFilters();
+            setupSimulationToggle();
+            updateDashboardUI();
+
+            // Hubungkan ke Supabase otomatis jika SUPABASE_CONFIG.enabled = true
+            await SupabaseService.connect();
+        });
+    </script>
+
+</body>
+
+</html>
